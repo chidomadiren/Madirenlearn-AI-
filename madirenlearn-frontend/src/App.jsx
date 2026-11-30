@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FaArrowRight,
   FaBell,
@@ -46,6 +46,11 @@ import './responsive.css';
 import MobileNavMenu from './MobileNavMenu';
 import DashboardMobileMenu from './DashboardMobileMenu';
 import { formatTutorText } from './formatTutorText';
+import './madirenUpgrades.css';
+import { TutorMessage, LanguageSwitcher, TUTOR_SUBJECTS } from './TutorParts';
+import RevisionTests, { REVISION_SUBJECTS } from './RevisionTests';
+import NotesView from './NotesView';
+import { mergeTopics } from './moreTopics';
 
 const schoolSubjects = [...quizSubjects, ...Object.keys(additionalQuizBank)];
 
@@ -66,7 +71,7 @@ const allQuizBank = {
 };
 
 const allExtraCourses = [...extraCourses, ...extendedCourses];
-const allLearningNotes = { ...learningNotes, ...additionalLearningNotes };
+const allLearningNotes = mergeTopics({ ...learningNotes, ...additionalLearningNotes }, allExtraCourses);
 
 function BrandMark() {
   return (
@@ -364,6 +369,8 @@ export function LandingPage({ onGetStarted, onLogin }) {
 
 const shuffled = (items) => [...items].sort(() => Math.random() - 0.5);
 
+const SECONDS_PER_QUESTION = 60;
+
 function createQuiz(subject) {
   const bank = allQuizBank[subject] || quizBank.Shona;
   const questions = shuffled(bank).slice(0, 10);
@@ -379,13 +386,14 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(() => Boolean(readSession()));
   const [showWelcome, setShowWelcome] = useState(false);
   const [activeTab, setActiveTab] = useState('Dashboard');
-  const [subject, setSubject] = useState('Shona');
+  const [subject, setSubject] = useState('General');
   const [quizSubject, setQuizSubject] = useState('Shona');
   const [query, setQuery] = useState('');
   const [chatLog, setChatLog] = useState([
-    { sender: 'ai', text: 'Mhoro! Bvunza chero mubvunzo waunawo, uye ndichakubatsira kuunzwisisa.' },
+    { sender: 'ai', text: 'Hello! Ask me anything you are learning, in English or Shona, and I will guide you step by step.' },
   ]);
   const [loading, setLoading] = useState(false);
+  const [tutorLanguage, setTutorLanguage] = useState('auto');
   const [quizQuestions, setQuizQuestions] = useState(() => createQuiz('Shona'));
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [chosenAnswer, setChosenAnswer] = useState('');
@@ -394,6 +402,8 @@ export default function App() {
   const [quizFinished, setQuizFinished] = useState(false);
   const [reviewMode, setReviewMode] = useState(false);
   const [latestQuizResult, setLatestQuizResult] = useState(null);
+  const [quizStaged, setQuizStaged] = useState(false);
+  const [revisionSubject, setRevisionSubject] = useState('');
 
   const [timeLeft, setTimeLeft] = useState(1800);
   const [quizTimerActive, setQuizTimerActive] = useState(false);
@@ -456,21 +466,22 @@ export default function App() {
   };
 
   useEffect(() => {
-    let timer;
-    if (quizStarted && quizTimerActive && timeLeft > 0 && !quizFinished) {
-      timer = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            setQuizFinished(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
+    if (!quizStarted || !quizTimerActive || quizFinished) return undefined;
+    const timer = setInterval(() => setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0)), 1000);
     return () => clearInterval(timer);
-  }, [quizStarted, quizTimerActive, timeLeft, quizFinished]);
+  }, [quizStarted, quizTimerActive, quizFinished]);
+
+  useEffect(() => {
+    if (quizStarted && quizTimerActive && !quizFinished && timeLeft === 0) {
+      finishQuiz(quizResponses, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeLeft, quizStarted, quizTimerActive, quizFinished]);
+
+  useEffect(() => {
+    const list = document.querySelector('.mu-tutor .chat-messages');
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [chatLog, loading, activeTab]);
 
   const formatTime = (seconds) => {
     const hours = Math.floor(seconds / 3600);
@@ -534,12 +545,23 @@ export default function App() {
       const response = await apiFetch(`${API_BASE}/tutor/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentQuery, subject }),
+        body: JSON.stringify({
+          studentQuery,
+          question: studentQuery,
+          message: studentQuery,
+          subject,
+          language: tutorLanguage,
+          history: chatLog.slice(-6).map((m) => ({
+            role: m.sender === 'ai' ? 'assistant' : 'user',
+            content: m.text,
+          })),
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || `The tutor service returned an error (${response.status}).`);
-      if (!data.tutorResponse) throw new Error('The tutor service returned an empty answer. Please try again.');
-      setChatLog((messages) => [...messages, { sender: 'ai', text: data.tutorResponse }]);
+      const reply = data.tutorResponse || data.reply || data.answer || data.response || data.message;
+      if (!reply) throw new Error('The tutor service returned an empty answer. Please try again.');
+      setChatLog((messages) => [...messages, { sender: 'ai', text: reply }]);
     } catch (error) {
       const message =
         error instanceof TypeError
@@ -551,21 +573,32 @@ export default function App() {
     }
   };
 
+  // Opens the "Start Assignment" screen. The quiz and timer only begin in beginQuiz().
   const startQuiz = (nextSubject = quizSubject) => {
     setQuizSubject(nextSubject);
-    setQuizQuestions(createQuiz(nextSubject));
+    const questions = createQuiz(nextSubject);
+    setQuizQuestions(questions);
     setCurrentQuestion(0);
     setChosenAnswer('');
     setQuizResponses([]);
-    setQuizStarted(true);
+    setQuizStarted(false);
     setQuizFinished(false);
     setReviewMode(false);
-    setTimeLeft(70);
-    setQuizTimerActive(true);
+    setQuizTimerActive(false);
+    setTimeLeft(questions.length * SECONDS_PER_QUESTION);
+    setQuizStaged(true);
     setUnlockedOpportunity(false);
   };
 
+  const beginQuiz = () => {
+    setTimeLeft(quizQuestions.length * SECONDS_PER_QUESTION);
+    setQuizStaged(false);
+    setQuizStarted(true);
+    setQuizTimerActive(true);
+  };
+
   const exitQuiz = () => {
+    setQuizStaged(false);
     setQuizTimerActive(false);
     setQuizStarted(false);
     setQuizFinished(false);
@@ -640,6 +673,38 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const finishQuiz = (responses, timedOut = false) => {
+    setQuizTimerActive(false);
+    const answered = new Set(responses.map((r) => r.id));
+    const skipped = timedOut
+      ? quizQuestions
+          .filter((q) => !answered.has(q.id))
+          .map((q) => ({ ...q, selected: 'No answer (time ran out)', correct: false, score: '0/1' }))
+      : [];
+    const finalResponses = [...responses, ...skipped];
+    const correctCount = finalResponses.filter((a) => a.correct).length;
+    const total = quizQuestions.length;
+    const result = {
+      subject: quizSubject,
+      score: correctCount,
+      total,
+      percentage: Math.round((correctCount / Math.max(total, 1)) * 100),
+    };
+    setQuizResponses(finalResponses);
+    setLatestQuizResult(result);
+    setQuizFinished(true);
+    if (result.percentage >= 80) {
+      awardBadge({
+        label: quizSubject + ' Achiever',
+        icon: FaTrophy,
+        color: 'gold',
+        subject: quizSubject,
+        score: result.score,
+        total: result.total,
+      });
+    }
+  };
+
   const submitAnswer = () => {
     if (!chosenAnswer) return;
     const question = quizQuestions[currentQuestion];
@@ -689,6 +754,13 @@ export default function App() {
     }
   };
 
+  const openRevision = (sub) => {
+    setRevisionSubject(typeof sub === 'string' ? sub : '');
+    setActiveTab('Revision');
+    setProfileOpen(false);
+    setNotificationsOpen(false);
+  };
+
   const openTab = (tab) => {
     setActiveTab(tab);
     setProfileOpen(false);
@@ -732,11 +804,11 @@ export default function App() {
 
         <DashboardMobileMenu
           studyTabs={['Dashboard', 'AI Tutor', 'Quizzes', 'Resources', 'Profile']}
-          revisionSubjects={['Shona', 'Mathematics', 'English', 'Combined Science']}
+          revisionSubjects={REVISION_SUBJECTS}
           activeTab={activeTab}
           activeSubject={subject}
           onSelectTab={setActiveTab}
-          onSelectSubject={() => setActiveTab('Dashboard')}
+          onSelectSubject={(sub) => openRevision(sub)}
           onSignOut={logout}
         />
 
@@ -810,15 +882,12 @@ export default function App() {
 
           <div className="sidebar-section-title revision-tests-title">REVISION TESTS</div>
           <div className="sidebar-subject-list">
-            {['Shona', 'Mathematics', 'English', 'Combined Science', 'Accounts'].map((sub) => (
+            {REVISION_SUBJECTS.map((sub) => (
               <button
                 key={sub}
                 type="button"
-                className="sidebar-sub-item"
-                onClick={() => {
-                  startQuiz(sub);
-                  setActiveTab('Quizzes');
-                }}
+                className={'sidebar-sub-item' + (activeTab === 'Revision' && revisionSubject === sub ? ' active' : '')}
+                onClick={() => openRevision(sub)}
               >
                 {sub}
               </button>
@@ -921,14 +990,13 @@ export default function App() {
                     <h2>Your AI Socratic Tutor</h2>
                   </div>
                   <div className="heading-actions">
+                    <LanguageSwitcher value={tutorLanguage} onChange={setTutorLanguage} />
                     <button
                       type="button"
                       className="square-action"
                       aria-label="Open full tutor"
                       onClick={() => openTab('AI Tutor')}
-                    
                     >
-              
                       <FaArrowRight />
                     </button>
                     <button
@@ -966,7 +1034,7 @@ export default function App() {
                         )}
                         <div className="message-bubble">
                           {message.sender === 'ai' && <span className="message-label">AI · Socratic tutor</span>}
-                          {message.text}
+                          <TutorMessage text={message.text} role={message.sender} />
                         </div>
                         {message.sender === 'user' && (
                           <span className="message-avatar user-avatar">
@@ -995,27 +1063,49 @@ export default function App() {
           )}
 
           {activeTab === 'AI Tutor' && (
-            <div className="tutor-full-view panel">
-              <h2>Dedicated AI Socratic Tutor</h2>
-              <p>Ask in-depth questions across any O-Level or A-Level subject. Get step-by-step guidance in English or Shona.</p>
+            <div className="tutor-full-view panel mu-tutor">
+              <div className="mu-tutor-head">
+                <div>
+                  <h2>AI Socratic Tutor</h2>
+                  <p>Ask any O-Level or A-Level question. Answers are in English unless you choose Shona or write in Shona.</p>
+                </div>
+                <div className="mu-tutor-controls">
+                  <select
+                    className="mu-select"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    aria-label="Subject"
+                  >
+                    {TUTOR_SUBJECTS.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                  <LanguageSwitcher value={tutorLanguage} onChange={setTutorLanguage} />
+                </div>
+              </div>
               <div className="chat-window full-height">
-                <div className="chat-messages">
+                <div className="chat-messages" aria-live="polite">
                   {chatLog.map((message, index) => (
-                    <div className={`message-row ${message.sender}`} key={index}>
-                      <div className="message-bubble">{message.text}</div>
-                      <div className="tutor-message-body" style={{ whiteSpace: 'pre-line', lineHeight: 1.65 }}>
-  {formatTutorText(message.text)}
-</div>
+                    <div className={'mu-msg ' + message.sender} key={index}>
+                      <span className="mu-msg-label">{message.sender === 'ai' ? 'AI · SOCRATIC TUTOR' : 'YOU'}</span>
+                      <TutorMessage text={message.text} role={message.sender} />
                     </div>
                   ))}
+                  {loading && (
+                    <div className="mu-msg ai">
+                      <span className="mu-msg-label">AI · SOCRATIC TUTOR</span>
+                      <p className="mu-typing">Thinking…</p>
+                    </div>
+                  )}
                 </div>
                 <form className="chat-composer" onSubmit={sendMessage}>
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Ask your AI tutor anything..."
+                    aria-label="Ask your tutor a question"
                   />
-                  <button type="submit">
+                  <button type="submit" disabled={!query.trim() || loading} aria-label="Send question">
                     <FaPaperPlane />
                   </button>
                 </form>
@@ -1025,7 +1115,26 @@ export default function App() {
 
           {activeTab === 'Quizzes' && (
             <div className="quizzes-container">
-              {!quizStarted && !quizFinished && (
+              {quizStaged && !quizStarted && !quizFinished && (
+                <div className="mu-start-card panel">
+                  <span className="panel-kicker">START ASSIGNMENT</span>
+                  <h2>{quizSubject}</h2>
+                  <p>Check the details, then press Start when you are ready. Your timer only begins after you click Start.</p>
+                  <dl className="mu-start-stats">
+                    <div><dt>Subject</dt><dd>{quizSubject}</dd></div>
+                    <div><dt>Questions</dt><dd>{quizQuestions.length}</dd></div>
+                    <div><dt>Time limit</dt><dd>{formatTime(quizQuestions.length * SECONDS_PER_QUESTION)}</dd></div>
+                  </dl>
+                  <div className="mu-start-actions">
+                    <button type="button" className="secondary-btn" onClick={exitQuiz}>Back</button>
+                    <button type="button" className="primary-btn" onClick={beginQuiz} disabled={quizQuestions.length === 0}>
+                      <FaPlay /> Start
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!quizStarted && !quizFinished && !quizStaged && (
                 <div className="quiz-selector-panel panel">
                   <h2>Select a Subject</h2>
                   <p>Choose from our comprehensive question bank.</p>
@@ -1251,6 +1360,15 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === 'Revision' && (
+            <RevisionTests
+              subject={revisionSubject}
+              onSelectSubject={setRevisionSubject}
+              quizBank={allQuizBank}
+              extraCourses={allExtraCourses}
+            />
+          )}
+
           {activeTab === 'Resources' && (
             <div className="panel">
               <h2>Study Resources</h2>
@@ -1281,7 +1399,7 @@ export default function App() {
                     >
                       {generatingTopic === key ? 'Generating…' : 'Generate Notes'}
                     </button>
-                    {generatedNotes[key] && <pre style={{ whiteSpace: 'pre-wrap' }}>{generatedNotes[key]}</pre>}
+                    {generatedNotes[key] && <NotesView text={generatedNotes[key]} />}
                   </div>
                 );
               })}

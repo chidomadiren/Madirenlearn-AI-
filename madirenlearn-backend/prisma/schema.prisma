@@ -17,6 +17,8 @@ model User {
   createdAt     DateTime @default(now())
   quizResults   QuizResult[]
   conversations TutorConversation[]
+  hostedInvites    QuizInvite[] @relation("InviteHost")
+  receivedInvites  QuizInvite[] @relation("InviteInvitee")
 }
 
 model QuizResult {
@@ -48,8 +50,8 @@ model QuizInvite {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   respondedAt DateTime? @map("responded_at") @db.Timestamptz(6)
 
-  host       User     @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  invitee    User     @relation(fields: [inviteeId], references: [id], onDelete: Cascade)
+ host       User     @relation("InviteHost", fields: [hostId], references: [id], onDelete: Cascade)
+invitee    User     @relation("InviteInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
 
   @@unique([hostId, inviteeId, roomCode])
   @@index([inviteeId, status, createdAt])
