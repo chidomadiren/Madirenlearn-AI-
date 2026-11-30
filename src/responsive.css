@@ -60,7 +60,7 @@ main,
   width: 100%;
 }
 
-/* Tablet & Mobile Layout */
+
 @media (max-width: 900px) {
   .app-shell,
   .main-layout,
@@ -100,7 +100,7 @@ main,
   }
 }
 
-/* Small Phone Layout */
+
 @media (max-width: 600px) {
   .ml-card,
   .card,
@@ -154,7 +154,7 @@ main,
   }
 }
 
-/* Mobile Navigation Drawer */
+
 .ml-mobile-nav-wrapper {
   display: none;
   position: relative;

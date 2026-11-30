@@ -3,7 +3,7 @@ import { FaArrowRight, FaCheckCircle, FaClock, FaGraduationCap, FaRegClock, FaSt
 export function LandingPage({ onGetStarted, onLogin }) {
   return (
     <div className="landing-page-shell">
-      {/* Top Header Navbar */}
+   
       <header className="landing-navbar">
         <div className="brand-logo">
           <div className="auth-cap-box"><FaGraduationCap /></div>
@@ -22,7 +22,7 @@ export function LandingPage({ onGetStarted, onLogin }) {
         </div>
       </header>
 
-      {/* Hero Section */}
+   
       <section className="landing-hero" id="home">
         <div className="landing-hero-content">
           <span className="landing-kicker">🎓 THE FUTURE OF ONLINE EDUCATION</span>
@@ -73,7 +73,7 @@ export function LandingPage({ onGetStarted, onLogin }) {
         </div>
       </section>
 
-      {/* Features Bar */}
+    
       <section className="landing-features-bar" id="features">
         <div className="feature-item">
           <div className="feature-icon"><FaGraduationCap /></div>
@@ -105,7 +105,7 @@ export function LandingPage({ onGetStarted, onLogin }) {
         </div>
       </section>
 
-      {/* Popular Courses Section */}
+    
       <section className="landing-courses-section" id="courses">
         <div className="section-header">
           <h2>Popular Courses</h2>
@@ -198,7 +198,7 @@ export function LandingPage({ onGetStarted, onLogin }) {
         </div>
       </section>
 
-      {/* CTA Banner */}
+    
       <section className="landing-cta-banner" id="pricing">
         <div className="cta-banner-content">
           <div className="cta-icon-box"><FaGraduationCap /></div>
@@ -216,7 +216,7 @@ export function LandingPage({ onGetStarted, onLogin }) {
         </div>
       </section>
 
-      {/* Footer */}
+     
       <footer className="landing-footer" id="about">
         <div className="brand-logo">
           <div className="auth-cap-box" style={{ width: 32, height: 32, fontSize: '1rem' }}><FaGraduationCap /></div>

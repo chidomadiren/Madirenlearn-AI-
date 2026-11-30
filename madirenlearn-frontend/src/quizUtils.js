@@ -1,9 +1,5 @@
 const SEEN_STORAGE_KEY = 'madirenlearn-seen-quiz-ids';
 
-/**
- * Calculates total timer seconds based on how many questions are in the quiz.
- * Example: 90s per question (min 60s). Adjust SECONDS_PER_QUESTION to taste.
- */
 export function calculateQuizDurationSeconds(
   questionCount,
   secondsPerQuestion = 90,
@@ -42,7 +38,7 @@ function writeSeenMap(map) {
   try {
     localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(map));
   } catch {
-    // Ignore storage quota errors
+
   }
 }
 
@@ -71,11 +67,7 @@ export function clearSeenQuestions(subject) {
   writeSeenMap(map);
 }
 
-/**
- * Picks `desiredCount` questions while prioritizing unseen IDs for that subject.
- * If fewer unseen questions remain than `desiredCount`, tops up from remaining
- * questions and resets seen history when the full pool has been exhausted.
- */
+
 export function selectFreshQuestions(allQuestions, { subject, desiredCount = 10 }) {
   if (!Array.isArray(allQuestions) || allQuestions.length === 0) return [];
 
@@ -100,7 +92,7 @@ export function selectFreshQuestions(allQuestions, { subject, desiredCount = 10 
   if (picked.length < targetCount) {
     const needed = targetCount - picked.length;
     picked = [...picked, ...seen.slice(0, needed)];
-    // Full pool cycled—reset seen IDs and record just the newly picked batch
+  
     clearSeenQuestions(subject);
   }
 

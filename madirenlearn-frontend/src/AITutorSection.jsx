@@ -60,31 +60,31 @@ export function AITutorSection({
   const formatChatGPTText = (text) => {
   if (!text) return text;
   
-  // Replace markdown-style bold with HTML bold
+
   let result = text
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*\* $/g, '')
     .replace(/^\*\*/g, '')
     .replace(/\*\$/g, '');
 
-  // Replace ### headings with HTML h3
+
   result = result.replace(/### ([^\n]+)/g, '<h3>$1</h3>');
 
-  // Replace bullet points (starting with - or *) with HTML list items
+
   result = result.replace(/^[\s]*[-*] (.+)$/gm, '<li>$1</li>');
   
-  // Wrap in ul if there are list items
+
   if (result.includes('<li>')) {
     result = '<ul>' + result + '</ul>';
   }
 
-  // Replace double newlines with paragraph breaks
+
   result = result.replace(/\n\n/g, '</p><p>');
   
-  // Replace single newlines with breaks
+
   result = result.replace(/\n/g, '<br/>');
 
-  // Ensure first paragraph starts properly
+ 
   result = result.replace(/^<p>/i, '<p>');
   result = result.replace(/<p>$/i, '<p>');
   
@@ -128,7 +128,7 @@ const handleAskAI = async (e) => {
         );
       }
 
-      // Use tutorResponse if available, fall back to other fields
+   
       const reply =
         data.tutorResponse ||
         data.reply ||
@@ -137,7 +137,7 @@ const handleAskAI = async (e) => {
         data.response ||
         'Let us break down your school question step by step—what part would you like to start with?';
 
-      // Format with ChatGPT-style formatting
+     
       const formattedReply = formatChatGPTText(reply);
 
       setMessages((prev) => [
@@ -235,7 +235,6 @@ const handleAskAI = async (e) => {
               )}
             </div>
 
-            {/* Language switcher */}
               <div className="language-switcher">
                 <span className="language-label">Lang:</span>
                 <select

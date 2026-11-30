@@ -369,7 +369,7 @@ export function LandingPage({ onGetStarted, onLogin }) {
 
 const shuffled = (items) => [...items].sort(() => Math.random() - 0.5);
 
-const SECONDS_PER_QUESTION = 60;
+const SECONDS_PER_QUESTION = 30;
 
 function createQuiz(subject) {
   const bank = allQuizBank[subject] || quizBank.Shona;
@@ -415,6 +415,14 @@ export default function App() {
   const [generatingTopic, setGeneratingTopic] = useState('');
   const [profilePhoto, setProfilePhoto] = useState(() => localStorage.getItem('madirenlearn-profile-photo') || '');
   const profileImageInput = useRef(null);
+  const [seenQuestions, setSeenQuestions] = useState(() => {
+    try {
+      const stored = localStorage.getItem('madirenlearn-seen-questions');
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  });
   const [earnedBadges, setEarnedBadges] = useState([]);
   const [invites] = useState([]);
   const [unlockedOpportunity, setUnlockedOpportunity] = useState(false);

@@ -212,7 +212,7 @@ export function mergeTopics(base = {}, extraCourses = []) {
       topic,
       `${syllabus} (${title})`,
     ]);
-    // Only pad courses that have little or no content already.
+   
     if ((merged[key] || []).length < 5) addTopics(merged, key, entries);
   });
 

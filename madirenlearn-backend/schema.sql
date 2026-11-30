@@ -1,12 +1,3 @@
---
--- PostgreSQL database dump
---
-
-\restrict cGRlDH4gUupXrEdMbdF4jeGYOKEfCvFunzzLismdi5K7jw8VKPMiJnjfE6SqKGe
-
--- Dumped from database version 18.6
--- Dumped by pg_dump version 18.6
-
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -23,9 +14,6 @@ SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
---
--- Name: QuizResult; Type: TABLE; Schema: public; Owner: -
---
 
 CREATE TABLE public."QuizResult" (
     id text NOT NULL,
@@ -37,10 +25,6 @@ CREATE TABLE public."QuizResult" (
 );
 
 
---
--- Name: TutorConversation; Type: TABLE; Schema: public; Owner: -
---
-
 CREATE TABLE public."TutorConversation" (
     id text NOT NULL,
     "userId" text NOT NULL,
@@ -50,10 +34,6 @@ CREATE TABLE public."TutorConversation" (
 );
 
 
---
--- Name: User; Type: TABLE; Schema: public; Owner: -
---
-
 CREATE TABLE public."User" (
     id text NOT NULL,
     username text NOT NULL,
@@ -61,11 +41,6 @@ CREATE TABLE public."User" (
     "passwordHash" text NOT NULL,
     "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-
-
---
--- Name: _prisma_migrations; Type: TABLE; Schema: public; Owner: -
---
 
 CREATE TABLE public._prisma_migrations (
     id character varying(36) NOT NULL,
@@ -79,10 +54,6 @@ CREATE TABLE public._prisma_migrations (
 );
 
 
---
--- Name: courses; Type: TABLE; Schema: public; Owner: -
---
-
 CREATE TABLE public.courses (
     id integer NOT NULL,
     title character varying(100) NOT NULL,
@@ -90,10 +61,6 @@ CREATE TABLE public.courses (
     grade_level character varying(50) DEFAULT 'High School'::character varying
 );
 
-
---
--- Name: courses_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
 
 CREATE SEQUENCE public.courses_id_seq
     AS integer
@@ -103,17 +70,7 @@ CREATE SEQUENCE public.courses_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
---
--- Name: courses_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
 ALTER SEQUENCE public.courses_id_seq OWNED BY public.courses.id;
-
-
---
--- Name: quizzes; Type: TABLE; Schema: public; Owner: -
---
 
 CREATE TABLE public.quizzes (
     id integer NOT NULL,
@@ -122,11 +79,6 @@ CREATE TABLE public.quizzes (
     questions jsonb NOT NULL,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
-
-
---
--- Name: quizzes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
 
 CREATE SEQUENCE public.quizzes_id_seq
     AS integer
@@ -137,16 +89,8 @@ CREATE SEQUENCE public.quizzes_id_seq
     CACHE 1;
 
 
---
--- Name: quizzes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
 ALTER SEQUENCE public.quizzes_id_seq OWNED BY public.quizzes.id;
 
-
---
--- Name: student_results; Type: TABLE; Schema: public; Owner: -
---
 
 CREATE TABLE public.student_results (
     id integer NOT NULL,
@@ -158,10 +102,6 @@ CREATE TABLE public.student_results (
 );
 
 
---
--- Name: student_results_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
 CREATE SEQUENCE public.student_results_id_seq
     AS integer
     START WITH 1
@@ -170,17 +110,8 @@ CREATE SEQUENCE public.student_results_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
---
--- Name: student_results_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
 ALTER SEQUENCE public.student_results_id_seq OWNED BY public.student_results.id;
 
-
---
--- Name: users; Type: TABLE; Schema: public; Owner: -
---
 
 CREATE TABLE public.users (
     id integer NOT NULL,
@@ -192,10 +123,6 @@ CREATE TABLE public.users (
 );
 
 
---
--- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
 CREATE SEQUENCE public.users_id_seq
     AS integer
     START WITH 1
@@ -204,171 +131,71 @@ CREATE SEQUENCE public.users_id_seq
     NO MAXVALUE
     CACHE 1;
 
-
---
--- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
 ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
-
-
---
--- Name: courses id; Type: DEFAULT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public.courses ALTER COLUMN id SET DEFAULT nextval('public.courses_id_seq'::regclass);
 
-
---
--- Name: quizzes id; Type: DEFAULT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public.quizzes ALTER COLUMN id SET DEFAULT nextval('public.quizzes_id_seq'::regclass);
-
-
---
--- Name: student_results id; Type: DEFAULT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public.student_results ALTER COLUMN id SET DEFAULT nextval('public.student_results_id_seq'::regclass);
 
-
---
--- Name: users id; Type: DEFAULT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
-
-
---
--- Name: QuizResult QuizResult_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public."QuizResult"
     ADD CONSTRAINT "QuizResult_pkey" PRIMARY KEY (id);
 
 
---
--- Name: TutorConversation TutorConversation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public."TutorConversation"
     ADD CONSTRAINT "TutorConversation_pkey" PRIMARY KEY (id);
 
 
---
--- Name: User User_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public."User"
     ADD CONSTRAINT "User_pkey" PRIMARY KEY (id);
-
-
---
--- Name: _prisma_migrations _prisma_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public._prisma_migrations
     ADD CONSTRAINT _prisma_migrations_pkey PRIMARY KEY (id);
 
 
---
--- Name: courses courses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public.courses
     ADD CONSTRAINT courses_pkey PRIMARY KEY (id);
 
-
---
--- Name: quizzes quizzes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public.quizzes
     ADD CONSTRAINT quizzes_pkey PRIMARY KEY (id);
 
 
---
--- Name: student_results student_results_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public.student_results
     ADD CONSTRAINT student_results_pkey PRIMARY KEY (id);
 
 
---
--- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_email_key UNIQUE (email);
-
-
---
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
 
---
--- Name: User_email_key; Type: INDEX; Schema: public; Owner: -
---
-
 CREATE UNIQUE INDEX "User_email_key" ON public."User" USING btree (email);
-
-
---
--- Name: User_username_key; Type: INDEX; Schema: public; Owner: -
---
 
 CREATE UNIQUE INDEX "User_username_key" ON public."User" USING btree (username);
 
-
---
--- Name: QuizResult QuizResult_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public."QuizResult"
     ADD CONSTRAINT "QuizResult_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
---
--- Name: TutorConversation TutorConversation_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public."TutorConversation"
     ADD CONSTRAINT "TutorConversation_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- Name: quizzes quizzes_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public.quizzes
     ADD CONSTRAINT quizzes_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
 
-
---
--- Name: student_results student_results_quiz_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
 ALTER TABLE ONLY public.student_results
     ADD CONSTRAINT student_results_quiz_id_fkey FOREIGN KEY (quiz_id) REFERENCES public.quizzes(id) ON DELETE CASCADE;
-
-
---
--- Name: student_results student_results_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
 
 ALTER TABLE ONLY public.student_results
     ADD CONSTRAINT student_results_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
-
---
--- PostgreSQL database dump complete
---
 
 \unrestrict cGRlDH4gUupXrEdMbdF4jeGYOKEfCvFunzzLismdi5K7jw8VKPMiJnjfE6SqKGe
 

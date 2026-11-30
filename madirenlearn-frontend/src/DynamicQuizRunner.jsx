@@ -48,7 +48,7 @@ export function DynamicQuizRunner({ subject = 'Shona', desiredCount = 10, onExit
 
   useEffect(() => {
     loadNewQuiz();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, [subject, desiredCount]);
 
   useEffect(() => {

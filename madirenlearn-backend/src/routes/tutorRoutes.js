@@ -4,7 +4,6 @@ const { GoogleGenAI } = require('@google/genai');
 
 const TUTOR_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
-// Created lazily so a missing key gives a clear error instead of a silent failure.
 let aiClient = null;
 function getAi() {
   if (!process.env.GEMINI_API_KEY) {
@@ -15,10 +14,6 @@ function getAi() {
   if (!aiClient) aiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return aiClient;
 }
-
-/* ------------------------------------------------------------------ */
-/* Prompt building                                                     */
-/* ------------------------------------------------------------------ */
 
 const BASE_TUTOR_INSTRUCTION = `
 You are a clear, supportive high school study tutor for MadirenLearn AI.
@@ -71,9 +66,6 @@ function buildSystemInstruction({ subject, language, mode }) {
   return `${BASE_TUTOR_INSTRUCTION}\n${subjectLine}\n${LANGUAGE_RULES[language]}`;
 }
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
 
 function extractQuestion(body = {}, depth = 0) {
   if (!body || depth > 4) return '';
@@ -202,9 +194,6 @@ async function generateJson(prompt, systemInstruction) {
 
 const clip = (value, max) => String(value ?? '').slice(0, max);
 
-/* ------------------------------------------------------------------ */
-/* POST /api/tutor/ask  (and /api/tutor)                               */
-/* ------------------------------------------------------------------ */
 
 async function handleTutorQuestion(req, res) {
   const body = req.body || {};
@@ -282,9 +271,6 @@ async function handleTutorQuestion(req, res) {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* POST /api/tutor/paper  -> Paper 1 (MCQ) or Paper 2 (structured)     */
-/* ------------------------------------------------------------------ */
 
 const PAPER_SYSTEM =
   'You are an experienced ZIMSEC O-Level examiner. Reply with valid JSON only, no commentary. Use plain text: no LaTeX, no dollar signs; write powers as x^2.';
@@ -365,9 +351,6 @@ async function handlePaper(req, res) {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* POST /api/tutor/mark  -> mark Paper 2 answers with corrections      */
-/* ------------------------------------------------------------------ */
 
 async function handleMark(req, res) {
   const subject = clip(req.body?.subject, 80).trim() || 'General';

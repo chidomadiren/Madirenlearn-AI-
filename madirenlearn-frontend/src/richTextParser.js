@@ -1,7 +1,3 @@
-// Pure helpers that turn AI text (markdown-ish or plain uppercase notes) into
-// simple blocks. No HTML is ever injected: RichText.jsx maps these blocks to
-// React elements, so the output is safe to render.
-
 const ACRONYMS = new Set([
   'FRS', 'ZIMSEC', 'AI', 'HIV', 'AIDS', 'GDP', 'BODMAS', 'DNA', 'RNA', 'ATP', 'VAT',
   'USA', 'UK', 'UN', 'AU', 'SADC', 'OAU', 'UDI', 'BSAC', 'ZANU', 'ZAPU', 'II', 'III', 'IV',

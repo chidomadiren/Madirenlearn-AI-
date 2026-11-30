@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-/* New styles only. Every class is prefixed "mu-" so existing styles are untouched. */
+
 :root {
   --mu-green: #1b4332;
   --mu-green-2: #2d6a4f;
@@ -16,7 +16,7 @@
   --mu-font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* ---------- Language switcher & selects ---------- */
+
 .mu-lang {
   display: inline-flex;
   align-items: center;
@@ -54,7 +54,7 @@
   font: 600 13px var(--mu-font);
 }
 
-/* ---------- Tutor chat ---------- */
+
 .mu-tutor-head {
   display: flex;
   flex-wrap: wrap;
@@ -98,7 +98,7 @@
 .mu-plain { margin: 0; white-space: pre-wrap; line-height: 1.6; font-family: var(--mu-font); }
 .mu-typing { margin: 0; color: var(--mu-muted); font-style: italic; }
 
-/* ---------- Formatted text (tutor replies, notes, corrections) ---------- */
+
 .mu-rich {
   font-family: var(--mu-font);
   font-size: 15px;
@@ -142,7 +142,7 @@
 }
 .mu-notes .mu-rich h3 { font-size: 20px; margin-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--mu-line); }
 
-/* ---------- Start Assignment card ---------- */
+
 .mu-start-card { max-width: 640px; margin: 0 auto; text-align: center; font-family: var(--mu-font); }
 .mu-start-card h2 { margin: 6px 0 8px; font-size: 28px; color: var(--mu-green); }
 .mu-start-card p { color: var(--mu-muted); }
@@ -162,7 +162,7 @@
 .mu-start-stats dd { margin: 0; font-size: 22px; font-weight: 700; color: var(--mu-green); }
 .mu-start-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
 
-/* ---------- Revision tests ---------- */
+
 .mu-rev { font-family: var(--mu-font); }
 .mu-rev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; scroll-margin-top: 80px; }
 .mu-rev-head h2 { margin: 0; }
@@ -239,7 +239,7 @@
 .mu-model { margin-top: 10px; }
 .mu-model summary { cursor: pointer; font-weight: 600; color: var(--mu-green-2); }
 
-/* Sidebar highlight for the open revision subject */
+
 .sidebar-sub-item.active { background: rgba(249, 217, 118, 0.25); font-weight: 700; }
 
 @media (max-width: 600px) {

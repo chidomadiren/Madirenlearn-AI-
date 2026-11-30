@@ -21,7 +21,6 @@ function renderInlineBold(text) {
 export function formatTutorText(rawText) {
   if (!rawText) return null;
 
-  // 1. Force line breaks before headings, inline bullets (• or -), and trailing questions after a list
   const normalized = String(rawText)
     .replace(/\r\n/g, '\n')
     .replace(/([.!?])\s+(#{1,4}\s+)/g, '$1\n\n$2')

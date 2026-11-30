@@ -245,9 +245,6 @@ export function formatClock(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 1. SUBJECT PICKER -> START ASSIGNMENT SCREEN -> QUIZ RUNNER                 */
-/* -------------------------------------------------------------------------- */
 
 export function SubjectAndQuizFlow({
   selectedSubject: controlledSubject,
@@ -264,7 +261,7 @@ export function SubjectAndQuizFlow({
     setStage('start');
   };
 
-  // Stages: 'choose' | 'start' | 'quiz' | 'summary'
+
   const [stage, setStage] = useState('choose');
   const [questions, setQuestions] = useState(() => getQuestionsForSubject('Mathematics', questionCount));
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -457,9 +454,6 @@ export function SubjectAndQuizFlow({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 2. CHATGPT-STYLE AI SOCRATIC TUTOR WITH ENGLISH / SHONA LANGUAGE SELECTOR   */
-/* -------------------------------------------------------------------------- */
 
 function FormattedMarkdownMessage({ text }) {
   const blocks = useMemo(() => {
@@ -674,10 +668,6 @@ export function ChatGPTStyleTutor({ selectedSubject = 'Mathematics' }) {
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* 3. REVISION TESTS (PAPER 1 & PAPER 2 ONLY — NO TIMER, SUBMIT + CORRECTIONS) */
-/* -------------------------------------------------------------------------- */
 
 const PAPER_SETS = {
   Accounts: {
@@ -1067,9 +1057,6 @@ export function RevisionTestsSection({ initialSubject = 'Accounts' }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 4. STUDY RESOURCES & GENERATE NOTES (CLEAN SANS-SERIF + MORE TOPICS)       */
-/* -------------------------------------------------------------------------- */
 
 const SUBJECT_NOTES_LIBRARY = {
   English: {

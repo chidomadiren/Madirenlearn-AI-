@@ -40,7 +40,7 @@ async function postJson(path, body) {
   return data;
 }
 
-// Finds the local question bank for a subject label ("History" -> "Zimbabwean History").
+
 function findLocalBank(label, bankMap = {}) {
   const want = String(label || '').toLowerCase().trim();
   if (!want) return null;
@@ -66,10 +66,26 @@ function buildPaper1(bank) {
     }));
 }
 
+function buildPaper2Fallback(bank, paperNumber) {
+  const questions = [];
+  for (let i = 0; i < 5; i++) {
+    const q = bank[i];
+    if (!q) break;
+    questions.push({
+      id: q.id || `p${paperNumber}-${i + 1}`,
+      question: `Paper ${paperNumber} · Q${i + 1}: ${q.question}`,
+      options: q.options,
+      correct: q.answer,
+      explanation: q.explanation || '',
+    });
+  }
+  return questions;
+}
+
 export default function RevisionTests({ subject, onSelectSubject, quizBank, extraCourses = [] }) {
   const [extraTitle, setExtraTitle] = useState('');
   const [paper, setPaper] = useState(0);
-  const [phase, setPhase] = useState('choose'); // choose | loading | working | marking | done
+  const [phase, setPhase] = useState('choose'); 
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
@@ -118,12 +134,23 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
       setQuestions(list.map((q, index) => ({ ...q, id: q.id || `p${number}-${index + 1}` })));
       setPhase('working');
     } catch (err) {
-      setError(
-        err instanceof TypeError
-          ? 'Cannot reach the server right now. Check your connection and try again.'
-          : err.message || 'Could not prepare this paper.'
-      );
-      setPhase('choose');
+      let diagnostic = '';
+      if (err instanceof TypeError) {
+        diagnostic = 'Cannot reach the server right now. Check your connection and try again.';
+      } else if (err.message && err.message.includes('GEMINI_API_KEY')) {
+        diagnostic = 'AI tutor is not configured (missing GEMINI_API_KEY). Using practice questions instead.';
+      } else if (err.message && err.message.includes('404') || err.message && err.message.includes('not deployed')) {
+        diagnostic = 'Paper generation route is not yet deployed. Using built-in practice questions.';
+      } else {
+        diagnostic = err.message || 'Could not prepare this paper. Please try again.';
+      }
+      setError(diagnostic);
+
+    
+      const fallbackBank = quizBank[name] || quizBank.Mathematics || [];
+      const fallbackQuestions = buildPaper2Fallback(fallbackBank, number);
+      setQuestions(fallbackQuestions);
+      setPhase('working');
     }
   };
 
@@ -230,7 +257,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     </div>
   );
 
-  // 1. No subject chosen yet
+ 
   if (!subject) {
     return (
       <div className="panel mu-rev">
@@ -252,7 +279,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     );
   }
 
-  // 2. Extra course needs a specific course
+
   if (subject === 'Extra Course' && !extraTitle) {
     return (
       <div className="panel mu-rev">
@@ -270,7 +297,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     );
   }
 
-  // 3. Paper chooser
+
   if (phase === 'choose') {
     return (
       <div className="panel mu-rev">
@@ -304,7 +331,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     );
   }
 
-  // 4. Question paper
+
   if (phase === 'working') {
     return (
       <div className="panel mu-rev">
@@ -371,7 +398,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     );
   }
 
-  // 5. Results and corrections
+
   const passed = result?.percent != null && result.percent >= PASS_MARK;
   const wrongRows =
     paper === 1 ? result.rows.filter((r) => !r.correct) : result.rows.filter((r) => r.awarded == null || r.awarded < r.max);

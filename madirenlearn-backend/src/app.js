@@ -35,7 +35,7 @@ const corsOptions = {
   credentials: true,
 };
 
-app.use(cors(corsOptions)); // also answers OPTIONS preflight automatically
+app.use(cors(corsOptions)); 
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
