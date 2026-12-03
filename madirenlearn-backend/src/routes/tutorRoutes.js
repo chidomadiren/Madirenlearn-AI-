@@ -4,6 +4,7 @@ const { GoogleGenAI } = require('@google/genai');
 
 const TUTOR_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
+// Created lazily so a missing key gives a clear error instead of a silent failure.
 let aiClient = null;
 function getAi() {
   if (!process.env.GEMINI_API_KEY) {
@@ -15,20 +16,25 @@ function getAi() {
   return aiClient;
 }
 
+/* ------------------------------------------------------------------ */
+/* Prompt building                                                     */
+/* ------------------------------------------------------------------ */
+
 const BASE_TUTOR_INSTRUCTION = `
-You are a clear, supportive high school study tutor for MadirenLearn AI.
-Rules:
-1. Answer the student's request directly and clearly. Do NOT end your response with a question unless the student specifically asks to be quizzed or tested.
-2. Never use markdown symbols like #, ##, ###, *, or ** in your response.
-3. Whenever you give a list, put each item on its own new line starting with "• ".
-4. Keep explanations well-structured, concise, and easy to scan.
-`;
-const FORMATTING_RULES = `
-Formatting rules:
-- Never use markdown hashtag headings (#, ##, ###) or asterisks (*, **) in your response.
-- When listing items, topics, or steps, put each item on its own new line starting with "• " (bullet) or "1. " (numbered list).
-- Write section titles on their own line followed by a colon (for example: "Physical Geography:"), never as a single wall of text.
-- Keep paragraphs short and scannable.
+You are MadirenLearn AI, a clear, friendly Socratic tutor for high school students (O-Level and A-Level) in Zimbabwe, covering all school subjects and extra courses.
+
+HOW TO TEACH:
+1. If the question is clear, answer it directly and accurately first, then end with ONE short guiding question that checks understanding.
+2. Only if a message is genuinely vague (for example "help me" or "explain this" with no context), ask 1-2 short clarifying questions instead.
+3. Stay on school and study topics. Politely steer anything unrelated back to learning.
+4. Be accurate. If you are unsure, say so rather than guessing.
+
+FORMATTING (the app renders markdown, so write it cleanly):
+- Use short paragraphs and, when helpful, short headings written as "### Heading".
+- Use "-" bullet points for lists and "1." numbered steps for working.
+- Put key terms in **bold**.
+- Do NOT use tables, LaTeX or dollar signs. Write maths in plain text, for example x^2, 3/4, 5 x 6.
+- Keep replies focused (roughly 120-250 words unless the question needs more).
 `.trim();
 
 const CORRECTION_INSTRUCTION = `
@@ -66,6 +72,9 @@ function buildSystemInstruction({ subject, language, mode }) {
   return `${BASE_TUTOR_INSTRUCTION}\n${subjectLine}\n${LANGUAGE_RULES[language]}`;
 }
 
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
 
 function extractQuestion(body = {}, depth = 0) {
   if (!body || depth > 4) return '';
@@ -178,14 +187,14 @@ function parseJsonLoose(raw) {
   throw new Error('The AI returned an unreadable result. Please try again.');
 }
 
-async function generateJson(prompt, systemInstruction) {
+async function generateJson(prompt, systemInstruction, temperature = 0.4) {
   const ai = getAi();
   const response = await ai.models.generateContent({
     model: TUTOR_MODEL,
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     config: {
       systemInstruction,
-      temperature: 0.4,
+      temperature,
       responseMimeType: 'application/json',
     },
   });
@@ -194,6 +203,9 @@ async function generateJson(prompt, systemInstruction) {
 
 const clip = (value, max) => String(value ?? '').slice(0, max);
 
+/* ------------------------------------------------------------------ */
+/* POST /api/tutor/ask  (and /api/tutor)                               */
+/* ------------------------------------------------------------------ */
 
 async function handleTutorQuestion(req, res) {
   const body = req.body || {};
@@ -271,6 +283,9 @@ async function handleTutorQuestion(req, res) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* POST /api/tutor/paper  -> Paper 1 (MCQ) or Paper 2 (structured)     */
+/* ------------------------------------------------------------------ */
 
 const PAPER_SYSTEM =
   'You are an experienced ZIMSEC O-Level examiner. Reply with valid JSON only, no commentary. Use plain text: no LaTeX, no dollar signs; write powers as x^2.';
@@ -325,15 +340,26 @@ async function handlePaper(req, res) {
     return res.status(400).json({ error: 'Please choose a subject for this paper.' });
   }
   const shona = /shona/i.test(subject) ? ' Write the questions and options in Shona.' : '';
+  // Quizzes ask for a smaller set; the revision paper keeps its 15 questions.
+  const count = Math.max(5, Math.min(20, Math.round(Number(req.body?.count) || 15)));
+  const avoid = (Array.isArray(req.body?.avoid) ? req.body.avoid : [])
+    .map((q) => clip(q, 160).trim())
+    .filter(Boolean)
+    .slice(0, 25);
+  const topic = clip(req.body?.topic, 120).trim();
+  const avoidText = avoid.length
+    ? `\nThe student has already seen these questions. Do NOT repeat or closely reword any of them, and cover different topics:\n- ${avoid.join('\n- ')}\n`
+    : '';
 
   try {
     if (paper === 1) {
       const data = await generateJson(
-        `Create Paper 1 (multiple choice) for ZIMSEC O-Level ${subject}. Write 15 questions mixing easy, medium and hard. Every question has exactly 4 options and exactly one correct answer.${shona}\n` +
+        `Create Paper 1 (multiple choice) for ZIMSEC O-Level ${subject}. Write ${count} NEW questions mixing easy, medium and hard, ${topic ? `focused only on the topic "${topic}"` : `spread across different topics of the ${subject} syllabus`}. Every question must be about ${subject} only. Every question has exactly 4 options and exactly one correct answer.${shona}${avoidText}\n` +
           'Return JSON: {"questions":[{"question":"...","options":["...","...","...","..."],"answer":"must be identical to one option","explanation":"1-2 sentences on why it is correct"}]}',
-        PAPER_SYSTEM
+        PAPER_SYSTEM,
+        0.9
       );
-      const questions = cleanPaper1(data.questions);
+      const questions = cleanPaper1(data.questions).slice(0, count);
       if (!questions.length) throw new Error('The AI could not build this paper. Please try again.');
       return res.json({ questions });
     }
@@ -351,6 +377,9 @@ async function handlePaper(req, res) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* POST /api/tutor/mark  -> mark Paper 2 answers with corrections      */
+/* ------------------------------------------------------------------ */
 
 async function handleMark(req, res) {
   const subject = clip(req.body?.subject, 80).trim() || 'General';

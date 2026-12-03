@@ -1,6 +1,3 @@
-// Extra "Generate Notes" topics. mergeTopics() adds these to the topics you already
-// have (matching subjects by name, skipping duplicates), so nothing existing is lost.
-
 const ADDED = {
   Mathematics: [
     ['Number and operations', 'Integers, fractions, decimals, percentages, ratio and proportion.'],
@@ -192,6 +189,12 @@ function addTopics(target, key, entries) {
     .filter(([topic]) => !seen.has(norm(topic)))
     .map(([topic, syllabus]) => ({ topic, syllabus }));
   target[key] = [...existing, ...additions];
+}
+
+
+export function topicsFor(notes = {}, name = '') {
+  const key = findKey(Object.keys(notes), name);
+  return key ? (notes[key] || []).map((item) => item.topic) : [];
 }
 
 export function mergeTopics(base = {}, extraCourses = []) {

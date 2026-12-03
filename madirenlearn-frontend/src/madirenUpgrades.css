@@ -54,7 +54,6 @@
   font: 600 13px var(--mu-font);
 }
 
-
 .mu-tutor-head {
   display: flex;
   flex-wrap: wrap;
@@ -97,7 +96,6 @@
 .mu-msg.user .mu-msg-label { color: var(--mu-muted); }
 .mu-plain { margin: 0; white-space: pre-wrap; line-height: 1.6; font-family: var(--mu-font); }
 .mu-typing { margin: 0; color: var(--mu-muted); font-style: italic; }
-
 
 .mu-rich {
   font-family: var(--mu-font);
@@ -142,7 +140,6 @@
 }
 .mu-notes .mu-rich h3 { font-size: 20px; margin-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--mu-line); }
 
-
 .mu-start-card { max-width: 640px; margin: 0 auto; text-align: center; font-family: var(--mu-font); }
 .mu-start-card h2 { margin: 6px 0 8px; font-size: 28px; color: var(--mu-green); }
 .mu-start-card p { color: var(--mu-muted); }
@@ -161,7 +158,6 @@
 .mu-start-stats dt { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--mu-muted); }
 .mu-start-stats dd { margin: 0; font-size: 22px; font-weight: 700; color: var(--mu-green); }
 .mu-start-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
-
 
 .mu-rev { font-family: var(--mu-font); }
 .mu-rev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; scroll-margin-top: 80px; }
@@ -248,3 +244,33 @@
   .mu-msg { max-width: 100%; }
   .mu-submit-row .primary-btn, .mu-submit-row .secondary-btn { flex: 1; }
 }
+
+
+.mu-start-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 16px 0 6px;
+}
+.mu-start-options label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font: 600 12px var(--mu-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mu-muted);
+}
+.mu-start-options .mu-select { min-width: 200px; max-width: 100%; text-transform: none; letter-spacing: 0; }
+.mu-note {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff8e1;
+  border: 1px solid #f1dc9a;
+  color: #6b5311;
+  font: 400 14px/1.5 var(--mu-font);
+}
+.mu-perf-note { font-size: 13px; color: var(--mu-muted); }

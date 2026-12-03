@@ -66,23 +66,20 @@ function buildPaper1(bank) {
     }));
 }
 
-function buildPaper2Fallback(bank, paperNumber) {
-  const questions = [];
-  for (let i = 0; i < 5; i++) {
-    const q = bank[i];
-    if (!q) break;
-    questions.push({
-      id: q.id || `p${paperNumber}-${i + 1}`,
-      question: `Paper ${paperNumber} · Q${i + 1}: ${q.question}`,
-      options: q.options,
-      correct: q.answer,
-      explanation: q.explanation || '',
-    });
-  }
-  return questions;
+
+function buildPaper2FromBank(bank) {
+  return shuffle(bank)
+    .slice(0, 5)
+    .map((q, index) => ({
+      id: `p2-${index + 1}`,
+      question: `${q.question}\nWrite your answer and give a reason for it.`,
+      marks: 3,
+      modelAnswer: [q.answer, q.explanation].filter(Boolean).join('. '),
+      markingPoints: [q.answer, q.explanation].filter(Boolean),
+    }));
 }
 
-export default function RevisionTests({ subject, onSelectSubject, quizBank, extraCourses = [] }) {
+export default function RevisionTests({ subject, onSelectSubject, quizBank, extraCourses = [], onComplete }) {
   const [extraTitle, setExtraTitle] = useState('');
   const [paper, setPaper] = useState(0);
   const [phase, setPhase] = useState('choose'); 
@@ -90,6 +87,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [help, setHelp] = useState({});
   const topRef = useRef(null);
 
@@ -101,6 +99,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     setAnswers({});
     setResult(null);
     setError('');
+    setNotice('');
     setHelp({});
   }, [subject]);
 
@@ -113,6 +112,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
   const loadPaper = async (number) => {
     setPaper(number);
     setError('');
+    setNotice('');
     setResult(null);
     setAnswers({});
     setHelp({});
@@ -134,23 +134,21 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
       setQuestions(list.map((q, index) => ({ ...q, id: q.id || `p${number}-${index + 1}` })));
       setPhase('working');
     } catch (err) {
-      let diagnostic = '';
-      if (err instanceof TypeError) {
-        diagnostic = 'Cannot reach the server right now. Check your connection and try again.';
-      } else if (err.message && err.message.includes('GEMINI_API_KEY')) {
-        diagnostic = 'AI tutor is not configured (missing GEMINI_API_KEY). Using practice questions instead.';
-      } else if (err.message && err.message.includes('404') || err.message && err.message.includes('not deployed')) {
-        diagnostic = 'Paper generation route is not yet deployed. Using built-in practice questions.';
-      } else {
-        diagnostic = err.message || 'Could not prepare this paper. Please try again.';
+      const reason =
+        err instanceof TypeError
+          ? 'Cannot reach the server right now.'
+          : err.message || 'Could not prepare this paper.';
+      const local = findLocalBank(name, quizBank);
+      if (number === 2 && local) {
+        setQuestions(buildPaper2FromBank(local));
+        setNotice(
+          `The AI-written Paper 2 could not be loaded (${reason}) so this is a practice paper built from the question bank.`
+        );
+        setPhase('working');
+        return;
       }
-      setError(diagnostic);
-
-    
-      const fallbackBank = quizBank[name] || quizBank.Mathematics || [];
-      const fallbackQuestions = buildPaper2Fallback(fallbackBank, number);
-      setQuestions(fallbackQuestions);
-      setPhase('working');
+      setError(reason);
+      setPhase('choose');
     }
   };
 
@@ -163,13 +161,9 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
         return { ...q, selected, correct: selected === q.answer };
       });
       const score = rows.filter((r) => r.correct).length;
-      setResult({
-        rows,
-        score,
-        total: rows.length,
-        percent: Math.round((score / Math.max(rows.length, 1)) * 100),
-        marked: true,
-      });
+      const percent = Math.round((score / Math.max(rows.length, 1)) * 100);
+      setResult({ rows, score, total: rows.length, percent, marked: true });
+      if (onComplete) onComplete({ subject: name, percentage: percent, kind: 'paper1' });
       setPhase('done');
       return;
     }
@@ -202,7 +196,9 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
       });
       const score = rows.reduce((sum, r) => sum + r.awarded, 0);
       const total = rows.reduce((sum, r) => sum + r.max, 0);
-      setResult({ rows, score, total, percent: Math.round((score / Math.max(total, 1)) * 100), marked: true });
+      const percent = Math.round((score / Math.max(total, 1)) * 100);
+      setResult({ rows, score, total, percent, marked: true });
+      if (onComplete) onComplete({ subject: name, percentage: percent, kind: 'paper2' });
     } catch (err) {
       const rows = questions.map((q) => ({
         ...q,
@@ -257,7 +253,6 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     </div>
   );
 
- 
   if (!subject) {
     return (
       <div className="panel mu-rev">
@@ -297,12 +292,12 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     );
   }
 
-
+ 
   if (phase === 'choose') {
     return (
       <div className="panel mu-rev">
         {heading}
-        <p>Choose a paper. There is no timer and no quiz — just the question paper, then Submit Assignment for your marks and corrections.</p>
+        <p>Choose a paper. There is no timer just the question paper, then Submit Assignment for your marks and corrections.</p>
         {error && <div className="mu-alert">{error}</div>}
         <div className="mu-paper-grid">
           <button type="button" className="mu-paper-card" onClick={() => loadPaper(1)}>
@@ -331,7 +326,7 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
     );
   }
 
-
+  // 4. Question paper
   if (phase === 'working') {
     return (
       <div className="panel mu-rev">
@@ -344,6 +339,8 @@ export default function RevisionTests({ subject, onSelectSubject, quizBank, extr
             {answeredCount} of {questions.length} answered
           </span>
         </div>
+
+        {notice && <div className="mu-note">{notice}</div>}
 
         <ol className="mu-question-list">
           {questions.map((q, index) => (

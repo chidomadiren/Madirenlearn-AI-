@@ -50,7 +50,7 @@ import './madirenUpgrades.css';
 import { TutorMessage, LanguageSwitcher, TUTOR_SUBJECTS } from './TutorParts';
 import RevisionTests, { REVISION_SUBJECTS } from './RevisionTests';
 import NotesView from './NotesView';
-import { mergeTopics } from './moreTopics';
+import { mergeTopics, topicsFor } from './moreTopics';
 
 const schoolSubjects = [...quizSubjects, ...Object.keys(additionalQuizBank)];
 
@@ -369,15 +369,67 @@ export function LandingPage({ onGetStarted, onLogin }) {
 
 const shuffled = (items) => [...items].sort(() => Math.random() - 0.5);
 
+// Time allowed per question. 10 questions = 5:00, 20 questions = 10:00.
 const SECONDS_PER_QUESTION = 30;
+const QUESTION_COUNTS = [10, 15, 20];
+const SEEN_LIMIT = 300;
+const AI_QUESTION_TIMEOUT_MS = 25000;
 
-function createQuiz(subject) {
-  const bank = allQuizBank[subject] || quizBank.Shona;
-  const questions = shuffled(bank).slice(0, 10);
-  return questions.map((question, index) => {
-    const options = shuffled(question.options);
-    return { ...question, id: question.id || `${subject}-${index + 1}`, options };
+const readSeen = (key) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('madirenlearn-seen:' + key) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeSeen = (key, list) => {
+  try {
+    localStorage.setItem('madirenlearn-seen:' + key, JSON.stringify(list.slice(-SEEN_LIMIT)));
+  } catch {}
+};
+
+const withTimeout = (promise, ms) => {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms);
   });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
+// Backup questions from the built-in bank. Questions not used recently come first,
+// so repeats only happen once the whole bank has been used.
+function pickOfflineQuestions(subject, count) {
+  const bank = allQuizBank[subject];
+  if (!Array.isArray(bank) || bank.length === 0) return [];
+  const idOf = (q) => q.id || q.question;
+  const seen = new Set(readSeen(subject));
+  const unseen = shuffled(bank.filter((q) => !seen.has(idOf(q))));
+  const used = shuffled(bank.filter((q) => seen.has(idOf(q))));
+  const chosen = [...unseen, ...used].slice(0, count);
+  const startedNewRound = unseen.length < count;
+  writeSeen(subject, startedNewRound ? chosen.map(idOf) : [...seen, ...chosen.map(idOf)]);
+  return chosen.map((q, index) => ({
+    ...q,
+    id: q.id || `${subject}-${index + 1}`,
+    options: shuffled(q.options),
+  }));
+}
+
+// Fresh, AI-written questions for a subject (and optional topic).
+async function fetchFreshQuestions({ subject, topic, count, avoid }) {
+  const response = await apiFetch(`${API_BASE}/tutor/paper`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subject, topic, paper: 1, count, avoid }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Quiz service returned an error (${response.status}).`);
+  const list = Array.isArray(data.questions) ? data.questions : [];
+  if (!list.length) throw new Error('No questions were returned.');
+  const stamp = Date.now();
+  return list.map((q, index) => ({ ...q, id: `ai-${stamp}-${index}`, options: shuffled(q.options) }));
 }
 
 export default function App() {
@@ -394,7 +446,7 @@ export default function App() {
   ]);
   const [loading, setLoading] = useState(false);
   const [tutorLanguage, setTutorLanguage] = useState('auto');
-  const [quizQuestions, setQuizQuestions] = useState(() => createQuiz('Shona'));
+  const [quizQuestions, setQuizQuestions] = useState([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [chosenAnswer, setChosenAnswer] = useState('');
   const [quizResponses, setQuizResponses] = useState([]);
@@ -404,6 +456,14 @@ export default function App() {
   const [latestQuizResult, setLatestQuizResult] = useState(null);
   const [quizStaged, setQuizStaged] = useState(false);
   const [revisionSubject, setRevisionSubject] = useState('');
+  const [quizTopic, setQuizTopic] = useState('');
+  const [quizCount, setQuizCount] = useState(10);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizSource, setQuizSource] = useState('');
+  const [quizLoadError, setQuizLoadError] = useState('');
+  const quizLoadId = useRef(0);
+  const [quizHistory, setQuizHistory] = useState([]);
+  const [progressKey, setProgressKey] = useState('');
 
   const [timeLeft, setTimeLeft] = useState(1800);
   const [quizTimerActive, setQuizTimerActive] = useState(false);
@@ -415,14 +475,6 @@ export default function App() {
   const [generatingTopic, setGeneratingTopic] = useState('');
   const [profilePhoto, setProfilePhoto] = useState(() => localStorage.getItem('madirenlearn-profile-photo') || '');
   const profileImageInput = useRef(null);
-  const [seenQuestions, setSeenQuestions] = useState(() => {
-    try {
-      const stored = localStorage.getItem('madirenlearn-seen-questions');
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
-  });
   const [earnedBadges, setEarnedBadges] = useState([]);
   const [invites] = useState([]);
   const [unlockedOpportunity, setUnlockedOpportunity] = useState(false);
@@ -490,6 +542,32 @@ export default function App() {
     const list = document.querySelector('.mu-tutor .chat-messages');
     if (list) list.scrollTop = list.scrollHeight;
   }, [chatLog, loading, activeTab]);
+
+  // Saved progress (quiz history and badges) for each student, kept on this device.
+  const storageKey = session?.user?.email ? String(session.user.email).toLowerCase() : '';
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem('madirenlearn-progress:' + storageKey) || 'null');
+      setQuizHistory(Array.isArray(saved?.history) ? saved.history : []);
+      setEarnedBadges(Array.isArray(saved?.badges) ? saved.badges : []);
+    } catch {
+      setQuizHistory([]);
+      setEarnedBadges([]);
+    }
+    setProgressKey(storageKey);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey || progressKey !== storageKey) return;
+    try {
+      localStorage.setItem(
+        'madirenlearn-progress:' + storageKey,
+        JSON.stringify({ history: quizHistory, badges: earnedBadges })
+      );
+    } catch {}
+  }, [quizHistory, earnedBadges, storageKey, progressKey]);
 
   const formatTime = (seconds) => {
     const hours = Math.floor(seconds / 3600);
@@ -581,11 +659,47 @@ export default function App() {
     }
   };
 
+  // Loads a fresh set of questions: AI-written first, built-in bank as a backup.
+  const loadQuizQuestions = async (nextSubject, topic, count, offlineOnly = false) => {
+    quizLoadId.current += 1;
+    const loadId = quizLoadId.current;
+    setQuizLoading(true);
+    setQuizLoadError('');
+    setQuizQuestions([]);
+    setQuizSource('');
+
+    let questions = [];
+    if (!offlineOnly) {
+      try {
+        const avoid = readSeen('ai:' + nextSubject).slice(-30).map((q) => String(q).slice(0, 120));
+        questions = await withTimeout(
+          fetchFreshQuestions({ subject: nextSubject, topic, count, avoid }),
+          AI_QUESTION_TIMEOUT_MS
+        );
+      } catch {
+        questions = [];
+      }
+    }
+    if (loadId !== quizLoadId.current) return; // a newer request replaced this one
+
+    let source = 'ai';
+    if (questions.length) {
+      writeSeen('ai:' + nextSubject, [...readSeen('ai:' + nextSubject), ...questions.map((q) => q.question)]);
+    } else {
+      source = 'offline';
+      questions = pickOfflineQuestions(nextSubject, count);
+    }
+    setQuizQuestions(questions);
+    setQuizSource(questions.length ? source : '');
+    setQuizLoadError(questions.length ? '' : 'We could not load questions for this subject right now. Please try again.');
+    setTimeLeft(questions.length * SECONDS_PER_QUESTION);
+    setQuizLoading(false);
+  };
+
   // Opens the "Start Assignment" screen. The quiz and timer only begin in beginQuiz().
   const startQuiz = (nextSubject = quizSubject) => {
     setQuizSubject(nextSubject);
-    const questions = createQuiz(nextSubject);
-    setQuizQuestions(questions);
+    setQuizTopic('');
     setCurrentQuestion(0);
     setChosenAnswer('');
     setQuizResponses([]);
@@ -593,9 +707,19 @@ export default function App() {
     setQuizFinished(false);
     setReviewMode(false);
     setQuizTimerActive(false);
-    setTimeLeft(questions.length * SECONDS_PER_QUESTION);
     setQuizStaged(true);
     setUnlockedOpportunity(false);
+    loadQuizQuestions(nextSubject, '', quizCount);
+  };
+
+  const changeQuizTopic = (topic) => {
+    setQuizTopic(topic);
+    loadQuizQuestions(quizSubject, topic, quizCount);
+  };
+
+  const changeQuizCount = (count) => {
+    setQuizCount(count);
+    loadQuizQuestions(quizSubject, quizTopic, count);
   };
 
   const beginQuiz = () => {
@@ -606,6 +730,8 @@ export default function App() {
   };
 
   const exitQuiz = () => {
+    quizLoadId.current += 1;
+    setQuizLoading(false);
     setQuizStaged(false);
     setQuizTimerActive(false);
     setQuizStarted(false);
@@ -660,6 +786,12 @@ export default function App() {
     }
   };
 
+  const recordResult = (entry) => {
+    setQuizHistory((current) =>
+      [...current, { ...entry, date: new Date().toISOString() }].slice(-50)
+    );
+  };
+
   const awardBadge = (badge) => {
     setEarnedBadges((current) => {
       const already = current.some((b) => b.label === badge.label && b.subject === badge.subject);
@@ -699,6 +831,7 @@ export default function App() {
       percentage: Math.round((correctCount / Math.max(total, 1)) * 100),
     };
     setQuizResponses(finalResponses);
+    recordResult({ subject: quizSubject, percentage: result.percentage, kind: 'quiz' });
     setLatestQuizResult(result);
     setQuizFinished(true);
     if (result.percentage >= 80) {
@@ -735,6 +868,7 @@ export default function App() {
         percentage: Math.round((correctCount / quizQuestions.length) * 100),
       };
       setLatestQuizResult(result);
+      recordResult({ subject: quizSubject, percentage: result.percentage, kind: 'quiz' });
       if (result.percentage >= 80) {
         awardBadge({
           label: `${quizSubject} Achiever`,
@@ -799,6 +933,24 @@ export default function App() {
   if (showWelcome || view === 'welcome') {
     return <WelcomePage name={firstName} onEnter={enterStudySpace} />;
   }
+
+  const quizTopics = topicsFor(allLearningNotes, quizSubject);
+  const resultIsExtraCourse = latestQuizResult
+    ? allExtraCourses.some((course) => course.title === latestQuizResult.subject)
+    : false;
+
+  // Shown on the profile only after the student has actually done something.
+  const performance = (() => {
+    if (!quizHistory.length) return null;
+    const recent = quizHistory.slice(-5);
+    const average = Math.round(recent.reduce((sum, r) => sum + (Number(r.percentage) || 0), 0) / recent.length);
+    const label =
+      average >= 90 ? 'Outstanding' : average >= 75 ? 'Excelling' : average >= 50 ? 'Making steady progress' : 'Keep practising';
+    return {
+      label,
+      note: `Average ${average}% over your last ${recent.length} attempt${recent.length === 1 ? '' : 's'}`,
+    };
+  })();
 
   return (
     <div className="app-shell-sidebar">
@@ -1127,15 +1279,72 @@ export default function App() {
                 <div className="mu-start-card panel">
                   <span className="panel-kicker">START ASSIGNMENT</span>
                   <h2>{quizSubject}</h2>
-                  <p>Check the details, then press Start when you are ready. Your timer only begins after you click Start.</p>
-                  <dl className="mu-start-stats">
-                    <div><dt>Subject</dt><dd>{quizSubject}</dd></div>
-                    <div><dt>Questions</dt><dd>{quizQuestions.length}</dd></div>
-                    <div><dt>Time limit</dt><dd>{formatTime(quizQuestions.length * SECONDS_PER_QUESTION)}</dd></div>
-                  </dl>
+                  <p>
+                    Choose a topic and how many questions you want, then press Start. Fresh questions are prepared each
+                    time, and your timer only begins after you click Start.
+                  </p>
+                  <div className="mu-start-options">
+                    <label>
+                      <span>Topic</span>
+                      <select
+                        className="mu-select"
+                        value={quizTopic}
+                        onChange={(e) => changeQuizTopic(e.target.value)}
+                        disabled={quizLoading}
+                      >
+                        <option value="">All topics</option>
+                        {quizTopics.map((topic) => (
+                          <option key={topic} value={topic}>{topic}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Questions</span>
+                      <select
+                        className="mu-select"
+                        value={quizCount}
+                        onChange={(e) => changeQuizCount(Number(e.target.value))}
+                        disabled={quizLoading}
+                      >
+                        {QUESTION_COUNTS.map((n) => (
+                          <option key={n} value={n}>{n}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  {quizLoading ? (
+                    <p className="mu-status">
+                      Preparing fresh questions…{' '}
+                      <button type="button" className="small-btn" onClick={() => loadQuizQuestions(quizSubject, quizTopic, quizCount, true)}>
+                        Use the practice set instead
+                      </button>
+                    </p>
+                  ) : (
+                    <>
+                      {quizLoadError && <div className="mu-alert">{quizLoadError}</div>}
+                      <dl className="mu-start-stats">
+                        <div><dt>Subject</dt><dd>{quizSubject}</dd></div>
+                        <div><dt>Questions</dt><dd>{quizQuestions.length}</dd></div>
+                        <div><dt>Time limit</dt><dd>{formatTime(quizQuestions.length * SECONDS_PER_QUESTION)}</dd></div>
+                      </dl>
+                      {quizSource === 'offline' && (
+                        <p className="mu-note">
+                          These come from the built-in practice bank. Fresh AI-written questions appear when the tutor
+                          service is available.
+                        </p>
+                      )}
+                    </>
+                  )}
+
                   <div className="mu-start-actions">
                     <button type="button" className="secondary-btn" onClick={exitQuiz}>Back</button>
-                    <button type="button" className="primary-btn" onClick={beginQuiz} disabled={quizQuestions.length === 0}>
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      onClick={beginQuiz}
+                      disabled={quizLoading || quizQuestions.length === 0}
+                    >
                       <FaPlay /> Start
                     </button>
                   </div>
@@ -1187,7 +1396,7 @@ export default function App() {
                       <button type="button" className="secondary-btn" onClick={exitQuiz}>
                         Exit Quiz
                       </button>
-                      <h3>Quiz: {quizSubject}</h3>
+                      <h3>Quiz: {quizSubject}{quizTopic ? ' — ' + quizTopic : ''}</h3>
                     </div>
                     <div className="quiz-timer">
                       ⏳ Time Left: <strong>{formatTime(timeLeft)}</strong>
@@ -1279,7 +1488,7 @@ export default function App() {
                     </div>
                   )}
 
-                  {latestQuizResult.percentage === 100 && (
+                  {resultIsExtraCourse && latestQuizResult.percentage >= 90 && (
                     <div className="opportunity-lock-section" style={{ marginTop: '1.5rem' }}>
                       <div className="lock-box" onClick={() => setUnlockedOpportunity(true)}>
                         <FaLock className="lock-icon" />
@@ -1287,7 +1496,7 @@ export default function App() {
                       </div>
                       {unlockedOpportunity && (
                         <div className="opportunity-reveal">
-                          <h3>🎊 Congratulations on a Perfect Score! 🎊</h3>
+                          <h3>🎊 Congratulations on an Outstanding Score! 🎊</h3>
                           <p>You have unlocked exclusive access to technical training programs and tech scholarships.</p>
                           <a
                             href="https://www.uncommon.org"
@@ -1374,6 +1583,7 @@ export default function App() {
               onSelectSubject={setRevisionSubject}
               quizBank={allQuizBank}
               extraCourses={allExtraCourses}
+              onComplete={recordResult}
             />
           )}
 
@@ -1442,9 +1652,12 @@ export default function App() {
                   <p>
                     Email: <strong>{session.user.email}</strong>
                   </p>
-                  <p>
-                    Activity Status: <span className="badge-status">Working Hard &amp; Excelling</span>
-                  </p>
+                  {performance && (
+                    <p>
+                      Activity Status: <span className="badge-status">{performance.label}</span>{' '}
+                      <span className="mu-perf-note">{performance.note}</span>
+                    </p>
+                  )}
                 </div>
               </div>
 
